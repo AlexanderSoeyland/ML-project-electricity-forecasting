@@ -4,41 +4,52 @@ Model comparison with statistical significance (Diebold-Mariano test).
 Self-contained: only needs numpy, pandas, scipy and matplotlib.
 
 =========================================================================
-HOW TO USE IT IN testing_models.ipynb
+HOW TO USE IT IN Alexander_work_folder/Models/RUN.ipynb
 =========================================================================
-1. Copy this file (model_comparison.py) into the same folder as your
-   testing_models.ipynb (next to model_utils.py).
-2. Run testing_models.ipynb as usual, down to and including the
-   "Comparison: all models" cell (so `test`, `linear_models` and
-   `gradient_boosting` exist).
-3. Add a new cell at the end and paste everything between the two
-   "----- PASTE" lines below. Change MODELS / REFERENCE if you want to
-   compare other models.
+1. Copy this file (model_comparison.py) into Alexander_work_folder/Models
+   (the same folder as RUN.ipynb and model_utils.py).
+2. Run RUN.ipynb from the top, at least down to and including the
+   "Comparison: all models" cell. That cell creates `pred_test`
+   (daily_naive, hybrid_naive, ridge, lasso, gradient_boosting on 2025).
+3. Add ONE new cell at the end of the notebook and paste everything
+   between the two "----- PASTE" lines below. Nothing else is changed.
+   Edit REFERENCE / MODELS to choose what is compared.
 
 # ----- PASTE FROM HERE -----
-# Statistical comparison on the 2025 test set (Diebold-Mariano test, see model_comparison.py)
+# Statistical significance on the 2025 test set: Diebold-Mariano test (model_comparison.py)
+import importlib
+import model_comparison
+importlib.reload(model_comparison)
 from model_comparison import compare_models, dm_matrix, plot_dm_matrix, bootstrap_ci
 
 REFERENCE = "daily_naive"                                          # every model is tested against this one
-MODELS = ["hybrid_naive", "ridge", "lasso", "gradient_boosting"]   # models to compare (columns of pred_test)
+MODELS = ["hybrid_naive", "ridge", "lasso", "gradient_boosting"]   # columns of pred_test to compare
+SAVE_FIGURES = False                                               # True: save the heatmap as a png here
 
-# Test-set predictions: baselines + the fitted models from the cells above
-pred_test = naive_predictions(test)[["daily_naive", "weekly_naive", "hybrid_naive"]].copy()
-for model, fitted in {**linear_models, "gradient_boosting": gradient_boosting}.items():
-    pred_test[model] = fitted.predict(test[FEATURES])
+y_test, ts_test = test[TARGET], test["timestamp"]
 
-# 1. Metrics + one-sided DM test of each model against REFERENCE
-#    (DM < 0 and p_holm < 0.05: the model is significantly more accurate than REFERENCE)
-comparison_test = compare_models(test[TARGET], pred_test, test["timestamp"], reference=REFERENCE, models=MODELS)
-print(comparison_test.attrs["note"])
-display(comparison_test.round({"MAE": 3, "RMSE": 3, "R2": 3, "rMAE": 3, "DM": 3}))  # p-values left unrounded
+# 1. Final results table: metrics + one-sided DM test of each model against REFERENCE
+#    DM < 0 and p_holm < 0.05: the model is significantly more accurate than REFERENCE
+dm_table = compare_models(y_test, pred_test, ts_test, reference=REFERENCE, models=MODELS)
+print(dm_table.attrs["note"])
+display(dm_table.round({"MAE": 3, "RMSE": 3, "R2": 3, "rMAE": 3, "DM": 3}))  # p-values left unrounded
 
-# 2. All pairs of models: p-value that the column model is more accurate than the row model
-p_values = dm_matrix(test[TARGET], pred_test, test["timestamp"], models=[REFERENCE] + MODELS)
-plot_dm_matrix(p_values, "DM test p-values, absolute loss (test 2025)")
+# 2. All pairs of models. Cell (row A, column B): p-value for "B is more accurate than A"
+dm_pairs = dm_matrix(y_test, pred_test, ts_test, models=[REFERENCE] + MODELS)
+plot_dm_matrix(dm_pairs, "DM test p-values, absolute loss (test 2025)",
+               save_path="dm_pvalues_abs.png" if SAVE_FIGURES else None)
+display(dm_pairs)
 
-# 3. 95% block-bootstrap confidence interval for MAE(model) - MAE(REFERENCE)
-display(bootstrap_ci(test[TARGET], pred_test, test["timestamp"], reference=REFERENCE, models=MODELS).round(3))
+# 3. Robustness: p-values vs REFERENCE with squared loss (RMSE) and different Newey-West lags
+robustness = pd.DataFrame({
+    f"{loss}, lags={lag}": compare_models(y_test, pred_test, ts_test, reference=REFERENCE, models=MODELS,
+                                          loss=loss, max_lag=lag)["p_value"]
+    for loss in ["abs", "squared"] for lag in [0, 7]
+}).drop(index=REFERENCE)
+display(robustness)
+
+# 4. 95% block-bootstrap confidence interval for MAE(model) - MAE(REFERENCE)
+display(bootstrap_ci(y_test, pred_test, ts_test, reference=REFERENCE, models=MODELS).round(3))
 # ----- PASTE TO HERE -----
 
 =========================================================================
