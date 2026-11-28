@@ -172,17 +172,27 @@ def plot_parity(y_true, predictions):
     low = min(y_true.min(), predictions.min().min())
     high = max(y_true.max(), predictions.max().max())
 
-    for ax, model in zip(axes, models):
-        ax.scatter(y_true, predictions[model], s=3, alpha=0.3)
-        ax.plot([low, high], [low, high], color="red", linestyle="--", label="Perfect prediction")
-        ax.set_title(model)
-        ax.set_xlabel("Actual price (EUR/MWh)")
-        ax.grid(alpha=0.3)
+    for model in models:
+        plt.figure(figsize=(7, 6))
 
-    axes[0].set_ylabel("Predicted price (EUR/MWh)")
-    axes[0].legend()
-    plt.tight_layout()
-    plt.show()
+        plt.scatter(y_true, predictions[model], s=15, alpha=0.5, color = 'royalblue', label=model)
+        plt.plot(
+            [low, high], [low, high],
+            color="red", linestyle="--",
+            label="Perfect prediction"
+        )
+
+        plt.title(model)
+        plt.xlabel("Actual price (EUR/MWh)")
+        plt.ylabel("Predicted price (EUR/MWh)")
+        plt.xlim(low, high)
+        plt.ylim(low, high)
+        plt.grid(alpha=0.3)
+        plt.legend()
+
+        plt.tight_layout()
+        plt.show()
+    
 
 
 def plot_residuals(y_true, predictions):
