@@ -80,21 +80,17 @@ def evaluate(y_true, y_pred, y_reference=None):
 
     # MAE:  mean absolute error, average size of the error in EUR/MWh
     # RMSE: root mean squared error, punishes large errors (price spikes) more than MAE
-    # RSS:  residual sum of squares, the total squared error in (EUR/MWh)^2,
-    #       grows with the number of hours, so only compare it between models on the same set
-    # R2:   share of the variance in the price explained by the model (1 is perfect), R2 = 1 - RSS / TSS
+    # R2:   share of the variance in the price explained by the model (1 is perfect)
     # rMAE: MAE relative to a reference forecast (daily naive), below 1 means better than the reference
 
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
     errors = y_true - y_pred
-    rss = np.sum(errors ** 2)
 
     scores = {
         "MAE": np.mean(np.abs(errors)),
         "RMSE": np.sqrt(np.mean(errors ** 2)),
-        "RSS": rss,
-        "R2": 1 - rss / np.sum((y_true - y_true.mean()) ** 2),
+        "R2": 1 - np.sum(errors ** 2) / np.sum((y_true - y_true.mean()) ** 2),
     }
 
     if y_reference is not None:
